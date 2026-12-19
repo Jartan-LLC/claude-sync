@@ -84,10 +84,10 @@ reconcile_plugins() {
 
     if ! command -v claude >/dev/null 2>&1; then
         printf 'claude-sync: the claude command is not on PATH, so Claude Code marketplaces and plugins were not reconciled; install Claude Code, or run these where Claude Code uses this folder:\n' >&2
-        local name
-        while IFS= read -r name; do
-            [[ -n $name ]] || continue
-            printf '  CLAUDE_CONFIG_DIR=%q claude plugin marketplace update %s\n' "$target" "$name" >&2
+        local marketplace
+        while IFS= read -r marketplace; do
+            [[ -n $marketplace ]] || continue
+            printf '  CLAUDE_CONFIG_DIR=%q claude plugin marketplace update %s\n' "$target" "$marketplace" >&2
         done <<<"$marketplaces_text"
         printf '  then run "CLAUDE_CONFIG_DIR=%q claude plugin update ID --scope SCOPE" for each plugin in %s (see docs/caveats.md, Plugins).\n' \
             "$target" "$installed" >&2
