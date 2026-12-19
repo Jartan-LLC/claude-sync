@@ -17,16 +17,16 @@ installed_plugin_ids() {
 # --json` prints on stdin. No jq at runtime: users need it only for tests.
 plugin_entries() {
     local line id="" scope="" entries=()
-    local id_re='^[[:space:]]*"id":[[:space:]]*"([^"]+)"'
-    local scope_re='^[[:space:]]*"scope":[[:space:]]*"([^"]+)"'
+    local plugin_id_re='^[[:space:]]*"id":[[:space:]]*"([^"]+)"'
+    local plugin_scope_re='^[[:space:]]*"scope":[[:space:]]*"([^"]+)"'
     while IFS= read -r line; do
-        if [[ $line =~ $id_re ]]; then
+        if [[ $line =~ $plugin_id_re ]]; then
             if [[ -n $id && -n $scope && $id == *@* && ${id#*@} != builtin ]]; then
                 entries+=("$id"$'\t'"$scope")
             fi
             id=${BASH_REMATCH[1]}
             scope=""
-        elif [[ $line =~ $scope_re ]]; then
+        elif [[ $line =~ $plugin_scope_re ]]; then
             scope=${BASH_REMATCH[1]}
         fi
     done
