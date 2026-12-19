@@ -187,6 +187,9 @@ pair() {
     done
     st config folders "$folder_id" type set sendreceive
     printf 'Joined through %s; this device now syncs both ways.\n' "$id"
+    # Best-effort, and after the join's own output, so a missing claude or a network error
+    # never fails or hides the join.
+    reconcile_plugins || true
 }
 
 shares_other_folder() {

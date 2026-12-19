@@ -69,7 +69,19 @@ the synced folder, as it is by default.
 
 Marketplaces do not sync: each device clones its own into `plugins/marketplaces/`. On a
 device without the clone, such as a new one, `claude plugin list` shows the marketplace's
-plugins as failed to load, with `Marketplace NAME failed to load: cache-miss`. Clone it:
+plugins as failed to load, with `Marketplace NAME failed to load: cache-miss`.
+
+After `claude-sync pair` finishes a join into a set that already has files, it reconciles
+them on the joining device: it runs `claude plugins list --json`, then
+`claude plugins marketplace update NAME` for each marketplace its installed plugins come
+from, then `claude plugins update ID --scope SCOPE`, so the plugins load without the
+cache-miss and `plugins/marketplaces/NAME` exists in the synced folder. This needs the
+`claude` command on `PATH` on the device running `pair`, and the synced folder must be a
+directory (`setup --path`). A Docker volume's files are not on the host running `pair`, so
+a volume's marketplaces are not reconciled automatically; run the commands in an
+environment that uses the volume. When `claude` is not on `PATH`, or a marketplace or
+plugin update fails, `pair` completes anyway and prints the commands to run. On a device
+that joined before this reconciliation existed, clone the marketplace yourself:
 
 ```bash
 claude plugin marketplace update NAME
