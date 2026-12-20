@@ -79,6 +79,7 @@ source "$root/tests/groups/backups.sh"
 source "$root/tests/groups/timer.sh"
 source "$root/tests/groups/select.sh"
 source "$root/tests/groups/status.sh"
+source "$root/tests/groups/plugins.sh"
 trap - RETURN
 
 # This run's live processes, each before its children, leaving out the subshell that lists
