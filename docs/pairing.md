@@ -37,11 +37,6 @@ interrupted join; files the join already moved aside stay in the trash can (see
 files merge with theirs: for each file the newer copy wins and the other stays as a
 conflict copy.
 
-When the join finishes, `pair` reconciles Claude Code's marketplaces and plugins on the
-joining device, so its plugins load without a `cache-miss`, when the synced folder is a
-directory and `claude` is on `PATH` (see [Caveats](caveats.md#plugins)). It is best-effort
-and prints what to run when it cannot.
-
 If a device with files of its own would join devices that have none, which happens when
 the first pairing is missing `--keep`, `pair` stops and undoes the pairing without
 discarding anything.
