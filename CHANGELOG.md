@@ -20,6 +20,11 @@ Put a breaking change first under its heading, starting with "Breaking:".
   device after a join, so its plugins load without a `cache-miss`, when the synced folder
   is a directory (`--path`) and `claude` is on `PATH`; it says what to run when it cannot.
 
+### Fixed
+
+- `claude-sync pair` no longer refuses a join with "has no files to join" and undoes the
+  pairing when the other device's files have not arrived yet at the start of the join.
+
 ## [0.2.0] - 2026-11-10
 
 ### Upgrading from 0.1.1

@@ -164,9 +164,11 @@ pair() {
 
     join_wait "$id" "$self" "$there" first
     # Joining devices with no files would only discard this device's: likely the first
-    # pairing of a new set, missing --keep. Read twice, since the other device's index can
-    # arrive just after it starts sharing. Nothing here was sent while receive-only, so
-    # undoing the pairing restores the device as it was.
+    # pairing of a new set, missing --keep. The peer's files count in globalTotalItems only
+    # once its index has arrived; until then an empty global index says nothing about them.
+    # Read twice, since its index can still change as the join starts. Nothing here was sent
+    # while receive-only, so undoing the pairing restores the device as it was.
+    wait_remote_index "$id"
     if nothing_to_join && sleep 5 && nothing_to_join; then
         st config folders "$folder_id" devices "$id" delete
         [[ -n $known ]] || st config devices "$id" delete
@@ -248,6 +250,23 @@ undo_changes() {
         ((i < 60)) || die "this device's own changes are still not undone after two minutes, so the join cannot finish; Syncthing's web UI at $(web_ui) shows what is left. Until the join finishes, this device gets the other devices' changes but sends none of its own. Rerun to try again."
         rest "/rest/db/revert?folder=$folder_id" -X POST >/dev/null ||
             die "cannot reach Syncthing $where; rerun to finish the join"
+        sleep 2
+    done
+}
+
+# Waits until ID's index for the folder has arrived, so its files count in
+# globalTotalItems. A device with an empty folder sends one too, with sequence 0.
+wait_remote_index() {
+    local id=$1 failures=0 status
+    while :; do
+        if status=$(folder_status); then
+            failures=0
+            if object remoteSequence <<<"$status" | grep -F "\"$id\":" >/dev/null; then
+                return 0
+            fi
+        else
+            ((++failures < 15)) || die "cannot reach Syncthing $where; rerun to finish the join"
+        fi
         sleep 2
     done
 }
