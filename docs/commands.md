@@ -34,8 +34,8 @@ leaves the fix out. `claude-sync help` prints the same commands and flags.
 | `--no-backup` | `setup` | Removes the daily backup |
 | `--keep` | `pair` | Keeps this device's files instead of joining ([Joining](pairing.md#joining)) |
 | `--address tcp://HOST:PORT` | `pair` | Where to reach the other device; required when global discovery is off here (a `--private` device, or your own Syncthing with it off) |
-| `--keep-weekly N` | `backup` | Keeps the newest archive of each of the last N weeks that have one; default 4 |
-| `--keep-monthly N` | `backup` | Keeps the newest archive of each of the last N months that have one; default 6 |
+| `--keep-weekly N` | `backup`, or `setup` with `--backup-dir` or an existing daily backup | Keeps the newest archive of each of the last N weeks that have one; default 4 |
+| `--keep-monthly N` | `backup`, or `setup` with `--backup-dir` or an existing daily backup | Keeps the newest archive of each of the last N months that have one; default 6 |
 
 A command acts on the instance `CLAUDE_SYNC_NAME` names or, when it is unset, on the one
 selected with `use` (see [Several instances on one host](#several-instances-on-one-host)).
@@ -110,6 +110,7 @@ Sync port:       22000
 Network:         public
 Folder:          idle
 Conflict copies: 2
+Backup:          daily to /home/user/claude-backups; timer enabled
 Installed:       claude-sync 0.4.0
 Newer release:   none
 Devices:
@@ -120,6 +121,10 @@ Devices:
 ```
 
 Conflict copies are explained in [Recovering files](recovering-files.md).
+
+`Backup` shows the instance's daily backup, read-only: its target directory and whether
+the timer is `enabled`, `disabled` or `absent`, or `none; timer absent` when there is no
+daily backup. It never starts a stopped container.
 
 ## Several instances on one host
 
@@ -197,7 +202,12 @@ claude-sync setup --backup-dir ~/claude-backups
 ```
 
 Runs `backup` into the directory every day through a systemd user timer, so it needs
-systemd. It keeps `backup`'s default `--keep-weekly` and `--keep-monthly`. The timer runs
+systemd. It keeps `backup`'s default `--keep-weekly` and `--keep-monthly`, or the values
+given with `setup --keep-weekly N` and `--keep-monthly N`; later runs of `setup` keep
+those values. Because the defaults keep only the newest archive of each week and month,
+daily runs within one week replace that week's archive rather than keeping every day's;
+give a timer of your own running `backup` with the retention you want if you need more.
+The timer runs
 while you are logged in, and a day missed while you were logged out runs at your next
 login. Each instance has a timer of its own, named after it: `claude-sync-backup.timer`
 for the default instance. Later runs of `setup` keep it; `setup --no-backup` and

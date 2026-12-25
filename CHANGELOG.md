@@ -7,13 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-<!--
-Add each change users will notice, under a heading such as ### Added, ### Changed or ### Fixed.
-Say what changes for them, not how or why it was done.
-Say what they must do to upgrade, if anything.
-Put a breaking change first under its heading, starting with "Breaking:".
--->
-
 ### Added
 
 - `claude-sync pair` reconciles Claude Code's marketplaces and plugins on the joining
@@ -22,6 +15,12 @@ Put a breaking change first under its heading, starting with "Breaking:".
 
 ### Fixed
 
+- `claude-sync status` now reports each instance's daily backup: its target directory and
+  whether the timer is enabled, disabled or absent, without changing anything.
+- `claude-sync setup --backup-dir DIR` accepts `--keep-weekly N` and `--keep-monthly N` to
+  set the scheduled backup's retention, and keeps those values on later `setup` runs.
+  Scheduled backups still keep only the newest archive of each week and month by default,
+  so daily runs within one week replace that week's archive.
 - `claude-sync pair` no longer refuses a join with "has no files to join" and undoes the
   pairing when the other device's files have not arrived yet at the start of the join.
 
