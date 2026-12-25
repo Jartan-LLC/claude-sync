@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whether the timer is enabled, disabled or absent, without changing anything.
 - `claude-sync setup --backup-dir DIR` accepts `--keep-weekly N` and `--keep-monthly N` to
   set the scheduled backup's retention, and keeps those values on later `setup` runs.
-  Scheduled backups still keep only the newest archive of each week and month by default,
-  so daily runs within one week replace that week's archive.
+  Those counts choose how many weeks and months to keep, not how many archives each
+  holds: scheduled backups still keep only the newest archive of each week and month, so
+  daily runs within one week replace that week's archive.
 - `claude-sync pair` no longer refuses a join with "has no files to join" and undoes the
   pairing when the other device's files have not arrived yet at the start of the join.
 
