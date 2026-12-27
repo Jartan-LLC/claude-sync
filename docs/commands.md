@@ -211,12 +211,11 @@ archives each holds: `backup` keeps only the newest archive of each week and mon
 daily runs within one week replace that week's archive rather than keeping every day's.
 To keep every day's archive, run `backup` on a schedule of your own that writes each run
 to a directory of its own.
-The timer runs
-while you are logged in, and a day missed while you were logged out runs at your next
-login. Each instance has a timer of its own, named after it: `claude-sync-backup.timer`
-for the default instance. Later runs of `setup` keep it; `setup --no-backup` and
-`uninstall` remove it. A timer you disabled stays disabled until you give `--backup-dir`
-again.
+The timer runs while you are logged in, and a day missed while you were logged out runs
+at your next login. Each instance has a timer of its own, named after it:
+`claude-sync-backup.timer` for the default instance. Later runs of `setup` keep it;
+`setup --no-backup` and `uninstall` remove it. A timer you disabled stays disabled until
+you give `--backup-dir` again.
 
 The timer runs `backup` in systemd's environment, which lacks what only your shell sets.
 If `backup` needs such a variable, such as `DOCKER_HOST` for rootless Docker, or a `PATH`
