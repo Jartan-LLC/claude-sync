@@ -62,6 +62,7 @@ current_setup() {
 setup() {
     # backup: empty to keep the daily backup as it is, off, or the absolute DIR to back up to.
     local kind="" target="" network="" host="" want_gui="" want_sync="" backup=""
+    local backup_weekly="" backup_monthly=""
     while (($#)); do
         case $1 in
             --volume | --path)
@@ -99,10 +100,22 @@ setup() {
                 backup=off
                 shift
                 ;;
+            --keep-weekly | --keep-monthly)
+                (($# >= 2)) || die_usage "$1 needs a value"
+                [[ $2 =~ ^[0-9]{1,4}$ ]] || die_usage "$1 takes a number of archives, from 0 to 9999: $2"
+                if [[ $1 == --keep-weekly ]]; then backup_weekly=$((10#$2)); else backup_monthly=$((10#$2)); fi
+                shift 2
+                ;;
             *) die_usage "unknown argument: $1" ;;
         esac
     done
     check_instance
+    if [[ $backup == off && -n $backup_weekly$backup_monthly ]]; then
+        die_usage "give --keep-weekly and --keep-monthly with --backup-dir, not --no-backup"
+    fi
+    if [[ -z $backup && -n $backup_weekly$backup_monthly ]] && ! has_scheduled_backup; then
+        die_usage "--keep-weekly and --keep-monthly need --backup-dir when no daily backup is set up"
+    fi
     # Here as well as in schedule_backup, so that setup refuses before it changes anything.
     if backup_dir_to_schedule "$backup" >/dev/null; then
         check_running_from_file
@@ -138,14 +151,15 @@ setup() {
             fi
             die "CLAUDE_SYNC_NAME names claude-sync's own containers; with --use-host-syncthing, $fix"
         fi
-        setup_host "$target" "$backup"
+        setup_host "$target" "$backup" "$backup_weekly" "$backup_monthly"
         return
     fi
-    setup_container "$kind" "$target" "$network" "$want_gui" "$want_sync" "$backup"
+    setup_container "$kind" "$target" "$network" "$want_gui" "$want_sync" "$backup" "$backup_weekly" "$backup_monthly"
 }
 
 setup_container() {
     local kind=$1 target=$2 network=$3 want_gui=$4 want_sync=$5 backup=$6
+    local backup_weekly=${7:-} backup_monthly=${8:-}
     command -v docker >/dev/null || die "Docker is required"
     if [[ $kind == path ]]; then
         [[ $target != *$'\n'* ]] || die_usage "paths containing a newline are not supported"
@@ -236,7 +250,7 @@ setup_container() {
         fi
     fi
     printf 'This device ID: %s\n' "$(docker exec -u "$owner" "$name" syncthing device-id)"
-    schedule_backup "$backup"
+    schedule_backup "$backup" "$backup_weekly" "$backup_monthly"
     write_stamp "$name" container
 }
 
@@ -354,7 +368,7 @@ wait_reachable() {
 }
 
 setup_host() {
-    local target=$1 backup=$2
+    local target=$1 backup=$2 backup_weekly=${3:-} backup_monthly=${4:-}
     [[ -d $target ]] || die "no directory $target"
     # Stored absolute, without a trailing slash or `..`.
     target=$(cd -- "$target" && pwd)
@@ -392,7 +406,7 @@ setup_host() {
     tell_busy
 
     printf 'The Syncthing on this host syncs %s.\nThis device ID: %s\n' "$target" "$(syncthing_run device-id)"
-    schedule_backup "$backup"
+    schedule_backup "$backup" "$backup_weekly" "$backup_monthly"
     write_stamp "$name" host
 }
 

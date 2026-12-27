@@ -52,15 +52,68 @@ backup_unit() {
     echo "$(user_unit_dir)/$name-backup"
 }
 
+# Prints the words of the service unit FILE's ExecStart command line, one per line, with
+# double-quoted values decoded. Fails when FILE has no ExecStart line.
+unit_exec_words() {
+    local line word c rest
+    line=$(grep -m 1 '^ExecStart=' "$1" 2>/dev/null) || return 1
+    rest=${line#ExecStart=}
+    while [[ -n $rest ]]; do
+        rest=${rest#"${rest%%[![:space:]]*}"}
+        [[ -n $rest ]] || break
+        if [[ $rest == \"* ]]; then
+            rest=${rest:1}
+            word=""
+            while [[ -n $rest ]]; do
+                c=${rest:0:1}
+                if [[ $c == \\ ]]; then
+                    word+=${rest:0:2}
+                    rest=${rest:2}
+                elif [[ $c == \" ]]; then
+                    rest=${rest:1}
+                    break
+                else
+                    word+=$c
+                    rest=${rest:1}
+                fi
+            done
+            printf '%s\n' "$(unit_unquote "$word")"
+        else
+            word=${rest%%[[:space:]]*}
+            rest=${rest#"$word"}
+            printf '%s\n' "$word"
+        fi
+    done
+}
+
 # The DIR this instance's daily backup writes to. Its service unit is the only record of it:
 # the daily backup is set up while that file exists. Fails when there is none.
 scheduled_backup_dir() {
-    local line
-    line=$(grep -m 1 '^ExecStart=' "$(backup_unit).service" 2>/dev/null) || return 1
-    # The first `" backup "` ends the quoted claude-sync: every " inside a quoted value has a
-    # \ before it.
-    line=${line#*\" backup \"}
-    unit_unquote "${line%\"}"
+    local -a words
+    mapfile -t words < <(unit_exec_words "$(backup_unit).service") || true
+    ((${#words[@]} >= 3)) && [[ ${words[1]} == backup ]] || return 1
+    printf '%s\n' "${words[2]}"
+}
+
+# The --keep-weekly and --keep-monthly values in this instance's service unit, one per
+# line, each empty when the unit does not set it and backup's default applies.
+scheduled_backup_options() {
+    local -a words
+    local i weekly="" monthly=""
+    mapfile -t words < <(unit_exec_words "$(backup_unit).service") || true
+    for ((i = 3; i < ${#words[@]}; i++)); do
+        case ${words[i]} in
+            --keep-weekly)
+                if ((i + 1 < ${#words[@]})); then weekly=${words[i + 1]}; fi
+                i=$((i + 1))
+                ;;
+            --keep-monthly)
+                if ((i + 1 < ${#words[@]})); then monthly=${words[i + 1]}; fi
+                i=$((i + 1))
+                ;;
+        esac
+    done
+    printf '%s\n%s\n' "$weekly" "$monthly"
 }
 
 # The DIR that schedule_backup BACKUP sets this instance's daily backup up for: BACKUP when
@@ -78,12 +131,19 @@ backup_dir_to_schedule() {
 # removes it, and empty keeps it, rewritten for this claude-sync. Runs before write_stamp: a
 # failure leaves the instance stale, so upgrade sets it up again.
 schedule_backup() {
-    local dir asked="" path unit bin header service timer saved="" ext was_enabled=""
-    if [[ $1 == off ]]; then
+    local dir=$1 requested_weekly=${2:-} requested_monthly=${3:-}
+    local asked="" path unit bin header service timer saved="" ext was_enabled=""
+    local existing_weekly="" existing_monthly="" weekly monthly retention=""
+    if [[ $dir == off ]]; then
         unschedule_backup
         return
     fi
-    dir=$(backup_dir_to_schedule "$1") || return 0
+    if has_scheduled_backup; then
+        { IFS= read -r existing_weekly; IFS= read -r existing_monthly; } < <(scheduled_backup_options)
+    fi
+    weekly=${requested_weekly:-$existing_weekly}
+    monthly=${requested_monthly:-$existing_monthly}
+    dir=$(backup_dir_to_schedule "$dir") || return 0
     if [[ -n $1 ]]; then
         asked=1
         # Checked now, or each daily run would fail where nobody looks.
@@ -96,6 +156,8 @@ schedule_backup() {
             printf 'claude-sync: the daily backup into %s fails each day until what is above is fixed, or %s --backup-dir gives it another DIR\n' \
                 "$dir" "$(setup_command "$name")" >&2
     fi
+    [[ -z $weekly ]] || retention+=" --keep-weekly $weekly"
+    [[ -z $monthly ]] || retention+=" --keep-monthly $monthly"
     path=$(backup_unit)
     unit=${path##*/}
     check_running_from_file
@@ -110,7 +172,7 @@ Description=claude-sync backup of instance $name
 [Service]
 Type=oneshot
 Environment=CLAUDE_SYNC_NAME=$name
-ExecStart=$(unit_quote "$bin") backup $(unit_quote "$dir")"
+ExecStart=$(unit_quote "$bin") backup $(unit_quote "$dir")$retention"
     timer="$header
 [Unit]
 Description=Daily claude-sync backup of instance $name

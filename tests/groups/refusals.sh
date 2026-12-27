@@ -53,6 +53,13 @@ group_refusals() {
     check "  and its version" [ "$("$scratch/link/claude-sync" version)" = "claude-sync dev" ]
     check "  and finds its own files" carries stignore "$scratch/link/claude-sync"
     cp "$root/claude-sync" "$scratch/lone/"
+    # docs/commands.md says help prints the same flags, including setup's retention options.
+    local setup_help
+    setup_help=$("$bin" help | sed -n '/^  claude-sync setup --volume/,/^  claude-sync upgrade/p')
+    check "help lists --keep-weekly among setup's flags" grep -qF -- "--keep-weekly N" <<<"$setup_help"
+    check "  and --keep-monthly" grep -qF -- "--keep-monthly N" <<<"$setup_help"
+    check "  saying they need --backup-dir or an existing daily backup" \
+        grep -qF -- "With --backup-dir or an existing daily backup:" <<<"$setup_help"
     local out status
     out=$("$scratch/lone/claude-sync" version 2>&1) && status=0 || status=$?
     check "copied without lib/ beside it, it exits 1" [ "$status" = 1 ]

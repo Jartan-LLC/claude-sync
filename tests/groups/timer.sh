@@ -99,6 +99,8 @@ EOF
     claude_sync "$u" setup --volume "$vol_u" >/dev/null
     check "setup without --backup-dir writes no unit" [ ! -e "$units" ]
     check "  and calls no systemctl" [ -z "$(systemctl_calls)" ]
+    out=$(claude_sync "$u" status 2>/dev/null)
+    check "status reports no daily backup" grep -qxF "Backup:          none; timer absent" <<<"$out"
     check "in a container, a DIR in the synced folder is refused" fails_with "is in the synced folder" \
         env PATH="$tm/probe-bin:$PATH" CLAUDE_SYNC_NAME="$u" "$bin" setup --backup-dir "$tm/synced"
     check "  writing no unit" [ ! -e "$units" ]
@@ -138,6 +140,15 @@ EOF
 --user enable --now $u-backup.timer" ]
     check "  making DIR" [ -d "$odd" ]
     check "  and saying where it backs up" grep -qF "Backs up to $odd daily" <<<"$out"
+    out=$(claude_sync "$u" status 2>/dev/null)
+    check "status reports the daily backup's directory and enabled timer" \
+        grep -qxF "Backup:          daily to $odd; timer enabled" <<<"$out"
+    out=$(env SYSTEMCTL_FAIL=is-enabled CLAUDE_SYNC_NAME="$u" "$bin" status 2>/dev/null)
+    check "  and reports a disabled timer" grep -qxF "Backup:          daily to $odd; timer disabled" <<<"$out"
+    mv -- "$timer" "$timer.off"
+    out=$(claude_sync "$u" status 2>/dev/null)
+    mv -- "$timer.off" "$timer"
+    check "  and an absent timer" grep -qxF "Backup:          daily to $odd; timer absent" <<<"$out"
 
     echo "# setup again"
     local units_before
@@ -181,6 +192,20 @@ EOF
     check "a degraded user manager runs the backup too" env SYSTEMCTL_STATE=degraded SYSTEMCTL_STATUS=1 \
         CLAUDE_SYNC_NAME="$u" "$bin" setup --backup-dir "$tm/backups"
     check "  moving it to the new DIR" grep -qxF "ExecStart=\"$real_bin\" backup \"$tm/backups\"" "$service"
+    out=$(claude_sync "$u" setup --backup-dir "$tm/retained" --keep-weekly 8 --keep-monthly 12)
+    check "setup --backup-dir passes retention options to the service" \
+        grep -qxF "ExecStart=\"$real_bin\" backup \"$tm/retained\" --keep-weekly 8 --keep-monthly 12" "$service"
+    out=$(claude_sync "$u" setup)
+    check "setup keeps retention options when reapplying" \
+        grep -qxF "ExecStart=\"$real_bin\" backup \"$tm/retained\" --keep-weekly 8 --keep-monthly 12" "$service"
+    check "  and status reports the retained directory" \
+        grep -qxF "Backup:          daily to $tm/retained; timer enabled" <<<"$(claude_sync "$u" status 2>/dev/null)"
+    check "setup refuses retention with --no-backup" \
+        misused "give --keep-weekly and --keep-monthly with --backup-dir, not --no-backup" \
+        claude_sync "$u" setup --no-backup --keep-weekly 2
+    check "  and refuses a bad value" misused "--keep-weekly takes a number" \
+        claude_sync "$u" setup --backup-dir "$tm/retained" --keep-weekly x
+    claude_sync "$u" setup --backup-dir "$tm/backups" >/dev/null
 
     echo "# --no-backup and uninstall"
     check "--no-backup without systemd's user manager says so" \

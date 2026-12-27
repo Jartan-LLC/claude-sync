@@ -58,6 +58,12 @@ Usage:
                                     timer, while you are logged in. Later runs of setup
                                     keep it
       --no-backup                   Remove that daily backup
+      --keep-weekly N               With --backup-dir or an existing daily backup: keep
+                                    the newest archive of each of the last N weeks that
+                                    have one; default 4
+      --keep-monthly N              With --backup-dir or an existing daily backup: keep
+                                    the newest archive of each of the last N months that
+                                    have one; default 6
   claude-sync setup                 Apply this version to the instance already set up,
                                     keeping its target, and its ports, --private and
                                     daily backup unless given again

@@ -29,6 +29,7 @@ status() {
     show Syncthing "$runs"
     [[ -z $syncs ]] || show Syncs "$syncs"
     [[ -z $info ]] || printf '%s\n' "$info"
+    backup_status
     show Installed "claude-sync $claude_sync_version"
     [[ -z $set_up ]] || show "Set up by" "$set_up"
     release_status
@@ -157,6 +158,32 @@ device_line() {
 # device.
 connection_kind() {
     if [[ $1 == relay-* ]]; then echo "through a relay"; else echo directly; fi
+}
+
+# Shows the instance's scheduled daily backup, read-only: its target directory and
+# whether the timer is enabled, disabled or absent. Like status itself, this never starts
+# a stopped container or changes systemd's state.
+backup_status() {
+    local path unit dir="" timer
+    path=$(backup_unit)
+    unit=${path##*/}
+    if ! has_scheduled_backup; then
+        show Backup "none; timer absent"
+        return 0
+    fi
+    dir=$(scheduled_backup_dir) || dir=""
+    if [[ ! -e $path.timer ]]; then
+        timer=absent
+    elif systemctl --user is-enabled --quiet "$unit.timer" 2>/dev/null; then
+        timer=enabled
+    else
+        timer=disabled
+    fi
+    if [[ -n $dir ]]; then
+        show Backup "daily to $dir; timer $timer"
+    else
+        show Backup "daily; timer $timer; target directory unknown"
+    fi
 }
 
 # Whether a newer release is out, unless this claude-sync runs from a checkout.
